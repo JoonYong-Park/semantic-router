@@ -1,4 +1,6 @@
-# 라우터 평가 (평가셋 v2)
+# 라우터 평가 (평가셋 v2, v3, v4)
+
+> 현재 서비스 참조와 평가는 **평가셋 v4** 기준이다. 아래 6장(평가셋)과 7장(판단 규칙 개선)을 먼저 본다. 1~5장은 v2, v3 기록이다.
 
 Auto 모드 라우터의 두 판단을 100문항 평가셋으로 측정한다.
 
@@ -79,13 +81,61 @@ kNN을 적용한 뒤 실제 업무 요청으로 시연해 보니, "예시 엑셀
 
 ## 5. 서비스 반영과 주의
 
-`backend/app/routing/complexity_reference.json`에는 v2 100문항(`eval_v2`)과 v3 aug 80문항(`v3_aug`)이 들어 있다. 서비스는 여기에 `complexity_examples.py` 예시 46개를 더해 kNN 참조로 쓴다.
+(v4 이전 기준) 서비스 참조는 v2 100문항(`eval_v2`), v3 aug 80문항(`v3_aug`), 예시 46개를 합친 226문장이었다. 지금은 `data/legacy_reference_v3.json`에 보관하고, 서비스는 v4 reference 336문장을 쓴다.
 
 따라서 **서비스 코드를 v2나 v3 aug에 그대로 돌린 점수는 성능이 아니다.** 성능은 v2 교차검증과 v3 test로만 잰다. 다음 개선은 v3 test를 건드리지 않고 새 문항(v4)으로 확인한다.
+
+## 6. 평가셋 v4 (현재)
+
+v2, v3의 한계였던 크기 불균형(small 135 / medium 33 / large 58)과 카테고리 편중을 없애려고 새로 만들었다. 기준표: [RUBRIC_v4.md](RUBRIC_v4.md)
+
+- **구성:** mmBERT 14개 카테고리 x 3 크기 x 2 길이 = 84칸, 칸마다 6문항으로 모두 504문항이다.
+  - test: 칸마다 2문항, 168문항. 평가 전용이다.
+  - reference: 칸마다 4문항, 336문장. 서비스 kNN 참조(`backend/app/routing/complexity_reference.jsonl`)로 쓴다.
+- **크기 기준:** 충분히 잘 답하는 가장 작은 모델이다.
+  - small = Luna: 한 단계로 답이 나온다.
+  - medium = Sol: 2~4단계 추론이나 알려진 방법을 적용한다.
+  - large = Astra: 증명, 서로 얽힌 여러 제약, 정량 trade-off 같은 긴 추론이 필요하다.
+  - Astra를 부르는 기준을 높게 잡았다.
+- **길이 교차:** 긴 small과 짧은 large를 모든 카테고리에 넣어서 길이 편향을 점검한다.
+- **파일**
+  - `data/dataset_v4.jsonl`: 열은 id, split, category, tier, length, subtopic, question, reason이다.
+  - `data/legacy_reference_v3.json`: 이전 참조 226문장의 보관본이다.
+- **평가:** `evaluate_v4.py`가 다음을 측정한다.
+  - mmBERT 카테고리 정확도: top-1, macro-F1, 회사 단위
+  - kNN 크기 일치율: 이전 참조 대 v4 참조, k = 5/7/11/15. McNemar 정확 검정 포함
+  - 최종 라우팅 정답률
+
+**한계**
+- 라벨은 기준표로 붙인 값이다. 실제 Luna, Sol, Astra 답변을 채점해서 확인하지는 않았다.
+- 같은 길이 칸 안에서도 large 문장이 평균적으로 더 길다. short는 small 19자, medium 35자, large 42자, long은 136자, 137자, 215자다.
+- "증명", "유도"는 거의 large에만, "뭐야", "알려줘"는 주로 small에 나온다. 이런 표현 단서를 kNN이 배울 수 있다.
+
+## 7. 판단 규칙 개선: kNN + linear probe 혼합
+
+자세한 내용: [experiments_v4.md](experiments_v4.md)
+
+- **튜닝 방법:** reference 336문장의 층화 4-fold 교차검증(dev)과, 표면 단서를 뒤집은 대조 문장 84개(`data/contrast_v4.jsonl`)로 규칙을 골랐다. test는 마지막에 한 번만 확인했다.
+- **채택한 규칙:** kNN(k=11) 득표 비율 0.7 + 로지스틱 회귀(probe) 확률 0.3
+
+| 규칙 | dev 교차검증 | 대조 문장 | test |
+|---|---|---|---|
+| kNN 단독 k=11 | 75.7% | 58.3% | 75.6% |
+| probe 단독 | 82.4% | 54.8% | 85.7% |
+| **kNN 0.7 + probe 0.3 (서비스)** | **82.2%** | **61.9%** | **83.3%** |
+
+- probe 단독은 test가 가장 높지만, 쉬운 말로 된 Astra 질문을 29%만 잡아서 쓰지 않았다.
+- 대조 문장을 참조에 넣는 보강은 dev를 떨어뜨려서 넣지 않았다.
 
 ## 재현
 
 ```bash
+# 0) 평가셋 v4 평가 (API 키 불필요)
+docker cp notebooks/eval backend:/tmp/eval
+docker exec -w /app -e PYTHONPATH=/app -e HF_HUB_OFFLINE=1 backend \
+  python /tmp/eval/evaluate_v4.py /tmp/eval/data/dataset_v4.jsonl /tmp/eval/router_eval_v4.md
+docker cp backend:/tmp/eval/router_eval_v4.md notebooks/eval/results/router_eval_v4.md
+
 # 1) 라벨링 (OPENAI_API_KEY 필요, 약 200회 호출)
 docker cp notebooks/eval backend:/tmp/eval
 docker cp notebooks/complexity/results/complexity_eval_results_final.csv backend:/tmp/eval/eval_v1.csv

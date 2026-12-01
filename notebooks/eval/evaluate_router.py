@@ -4,7 +4,7 @@
 10회 반복한 평균이며, kNN 참조 데이터에는 '학습 fold + 기준 예시 46개'만 넣는다
 (평가 fold 문항이 참조로 새지 않도록).
 
-주의: 서비스의 complexity_reference.json에는 이 100문항이 모두 들어 있으므로,
+주의: (v4 이전) 서비스 참조에는 이 100문항이 모두 들어 있었으므로,
 서비스 코드를 그대로 이 100문항에 돌리면 정답을 보고 푸는 셈이 된다. 서비스 성능을
 다시 재려면 새 평가 문항이 필요하다.
 
@@ -23,7 +23,13 @@ import torch
 
 from app.routing import classifier as K
 from app.routing import complexity as C
-from app.routing.complexity_examples import EASY_EXAMPLES, HARD_EXAMPLES
+import json
+from pathlib import Path
+
+# v4에서 서비스 예시 파일(complexity_examples.py)을 없애서, 예전 예시는 보관본에서 읽는다.
+_LEGACY = json.loads((Path(__file__).parent / "data" / "legacy_reference_v3.json").read_text(encoding="utf-8"))["items"]
+EASY_EXAMPLES = [it["text"] for it in _LEGACY if it["source"] == "examples_easy"]
+HARD_EXAMPLES = [it["text"] for it in _LEGACY if it["source"] == "examples_hard"]
 
 SIZES = ("small", "medium", "large")
 REPEATS = 10

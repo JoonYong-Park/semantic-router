@@ -13,7 +13,13 @@ import sys
 import torch
 
 from app.routing import complexity as C
-from app.routing.complexity_examples import EASY_EXAMPLES, HARD_EXAMPLES
+import json
+from pathlib import Path
+
+# v4에서 서비스 예시 파일(complexity_examples.py)을 없애서, 예전 예시는 보관본에서 읽는다.
+_LEGACY = json.loads((Path(__file__).parent / "data" / "legacy_reference_v3.json").read_text(encoding="utf-8"))["items"]
+EASY_EXAMPLES = [it["text"] for it in _LEGACY if it["source"] == "examples_easy"]
+HARD_EXAMPLES = [it["text"] for it in _LEGACY if it["source"] == "examples_hard"]
 
 SIZES = ("small", "medium", "large")
 

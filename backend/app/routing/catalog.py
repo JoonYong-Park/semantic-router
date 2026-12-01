@@ -43,47 +43,27 @@ MODEL_CATALOG: dict[tuple[Company, Size], ModelSpec] = _load_catalog()
 
 # --- 라우팅 정책 1: task_category(14개 MMLU-Pro 카테고리) -> 회사 ---
 # 분류기(llm-semantic-router/mmbert32k-intent-classifier-merged)가 반환하는
-# id2label 문자열을 그대로 키로 쓴다.
-# CATEGORY_TO_COMPANY: dict[str, Company] = {
-#     # Claude 강점: 코딩, 글쓰기, 논리적 분석, 법률
-#     "computer science": "anthropic",   # SWE-bench 1위, 코딩 최강
-#     "engineering": "anthropic",        # 코드·기술 문서 품질 우수
-#     "philosophy": "anthropic",         # 논리 분해·인문 추론 강점
-#     "law": "anthropic",                # 인문학 계열 MMLU 최고점
-
-#     # Gemini 강점: 과학, 멀티모달, STEM 추론
-#     "biology": "google",               # GPQA(생물·화학·물리) 94.3%
-#     "chemistry": "google",             # 과학 벤치마크 최강
-#     "physics": "google",               # STEM 추론·다중 홉 강점
-#     "health": "google",                # 의학·생명과학 멀티모달 우수
-
-#     # GPT 강점: 일반 지식, 경영, 사회과학, 수학
-#     "math": "openai",                  # GSM8K 96.8%, 구조적 추론
-#     "economics": "openai",             # 사회과학 MMLU 고점 + 추론
-#     "business": "openai",              # 일반 지식 MMLU 94.2% 선두
-#     "history": "openai",               # 인문사회 지식 폭 넓음
-#     "psychology": "openai",            # 사회과학 계열 GPT 강세
-#     "other": "openai",                 # 범용 일반 지식 최강자
-# }
-
-# 데모버전용 모델 매핑
+# id2label 문자열을 그대로 키로 쓴다. 배정 근거는 개발계획서 2.3.
 CATEGORY_TO_COMPANY: dict[str, Company] = {
-    "computer science": "openai",
-    "engineering": "openai",
-    "philosophy": "openai",
-    "law": "openai",
+    # Claude 강점: 코딩, 기술 문서, 논리적 분석, 법률
+    "computer science": "anthropic",
+    "engineering": "anthropic",
+    "philosophy": "anthropic",
+    "law": "anthropic",
 
-    "biology": "google",               # GPQA(생물·화학·물리) 94.3%
-    "chemistry": "google",             # 과학 벤치마크 최강
-    "physics": "google",               # STEM 추론·다중 홉 강점
-    "health": "google",                # 의학·생명과학 멀티모달 우수
+    # Gemini 강점: 과학 추론(GPQA), 의학과 생명과학
+    "biology": "google",
+    "chemistry": "google",
+    "physics": "google",
+    "health": "google",
 
-    "math": "openai",                  # GSM8K 96.8%, 구조적 추론
-    "economics": "openai",             # 사회과학 MMLU 고점 + 추론
-    "business": "openai",              # 일반 지식 MMLU 94.2% 선두
-    "history": "openai",               # 인문사회 지식 폭 넓음
-    "psychology": "openai",            # 사회과학 계열 GPT 강세
-    "other": "openai",                 # 범용 일반 지식 최강자
+    # GPT 강점: 범용 지식, 수학, 경영과 사회과학. 분류가 애매한 질문의 기본값
+    "math": "openai",
+    "economics": "openai",
+    "business": "openai",
+    "history": "openai",
+    "psychology": "openai",
+    "other": "openai",
 }
 
 FALLBACK_COMPANY: Company = "openai"
